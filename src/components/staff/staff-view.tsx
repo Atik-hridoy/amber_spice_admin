@@ -14,7 +14,9 @@ import {
   X,
 } from 'lucide-react'
 import type { StaffMember } from '../../types/admin'
-import { API_ENDPOINTS, resolveApiUrl } from '../../services/endpoints'
+import { API_ENDPOINTS } from '../../services/endpoints'
+import { adminFetch } from '../../services/api-client'
+import { getAdminAccessToken } from '../../services/admin-session'
 
 interface StaffViewProps {
   staff: StaffMember[]
@@ -142,17 +144,11 @@ export function StaffView({
 
     // Try creating via Backend API
     try {
-      const token = localStorage.getItem('amber_admin_token')
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      }
-      if (token && !token.startsWith('offline')) {
-        headers['Authorization'] = `Bearer ${token}`
-      }
-
-      await fetch(resolveApiUrl(API_ENDPOINTS.AUTH.STAFF), {
+      const token = getAdminAccessToken()
+      await adminFetch(API_ENDPOINTS.AUTH.STAFF, {
         method: 'POST',
-        headers,
+        useSession: false,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: JSON.stringify({
           email: formData.email.trim(),
           name: formData.name.trim(),

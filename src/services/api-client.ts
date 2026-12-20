@@ -1,7 +1,7 @@
 import { AdminApiError, errorFromResponse } from './api-error'
-import { clearAdminSession, getAdminAccessToken, getAdminRefreshToken, updateAdminTokens } from './admin-session'
+import { getAdminAccessToken, updateAdminTokens } from './admin-session'
 import { ADMIN_API_BASE_URL, resolveApiUrl } from './endpoints/base-url'
-import { API_ENDPOINTS } from './endpoints/api-endpoints'
+import { getFirebaseAdminIdToken } from './firebase-auth'
 
 export { ADMIN_API_BASE_URL, resolveApiUrl }
 
@@ -29,25 +29,12 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 1
 
 async function refreshAccessToken(): Promise<string | null> {
   if (refreshPromise) return refreshPromise
-  const refresh = getAdminRefreshToken()
-  if (!refresh) return null
   refreshPromise = (async () => {
     try {
-      const response = await fetchWithTimeout(`${ADMIN_API_BASE_URL}/${API_ENDPOINTS.AUTH.REFRESH}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
-      })
-      if (!response.ok) {
-        if (response.status === 400 || response.status === 401) clearAdminSession()
-        return null
-      }
-      const data: { access?: string; refresh?: string } = await response.json()
-      if (!data.access) return null
-      updateAdminTokens(data.access, data.refresh)
-      return data.access
-    } catch {
-      return null
+      const idToken = await getFirebaseAdminIdToken(true)
+      if (!idToken) return null
+      updateAdminTokens(idToken)
+      return idToken
     } finally {
       refreshPromise = null
     }
@@ -58,8 +45,10 @@ async function refreshAccessToken(): Promise<string | null> {
 export async function adminFetch(endpoint: string, options: AdminRequestOptions = {}): Promise<Response> {
   const { requireAuth = false, useSession = true, timeoutMs = 15000, ...requestOptions } = options
   const url = resolveApiUrl(endpoint)
-  let token = useSession ? getAdminAccessToken() : null
-  if (useSession && !token && getAdminRefreshToken()) token = await refreshAccessToken()
+  let token = useSession ? await getFirebaseAdminIdToken() : null
+  if (useSession && token) updateAdminTokens(token)
+  if (useSession && !token) token = await refreshAccessToken()
+  if (useSession && !token) token = getAdminAccessToken()
   if (requireAuth && !token) {
     throw new AdminApiError('Sign in with a connected restaurant account to manage the menu.', 401)
   }
@@ -76,7 +65,7 @@ export async function adminFetch(endpoint: string, options: AdminRequestOptions 
   let response: Response
   try {
     response = await send(token)
-    if (useSession && response.status === 401 && getAdminRefreshToken()) {
+    if (useSession && response.status === 401) {
       const freshToken = await refreshAccessToken()
       if (freshToken) response = await send(freshToken)
     }

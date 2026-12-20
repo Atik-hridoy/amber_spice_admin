@@ -4,6 +4,7 @@
  */
 
 import { ADMIN_API_BASE_URL } from './endpoints/base-url'
+import { getFirebaseAdminIdToken } from './firebase-auth'
 
 export type WebSocketChannel = 'operations' | 'kitchen'
 
@@ -57,7 +58,7 @@ class WebSocketService {
     if (typeof window === 'undefined') return
 
     this.channel = channel
-    this.token = token || localStorage.getItem('admin_access_token')
+    this.token = token ?? null
     this.isExplicitlyClosed = false
 
     // Close any previous socket cleanly
@@ -185,7 +186,13 @@ class WebSocketService {
     this.reconnectAttempts++
     this.reconnectTimeout = window.setTimeout(() => {
       if (!this.isExplicitlyClosed) {
-        this.connect(this.channel, this.token)
+        void getFirebaseAdminIdToken(true)
+          .then((token) => {
+            if (token && !this.isExplicitlyClosed) this.connect(this.channel, token)
+          })
+          .catch((error: unknown) => {
+            console.error('Unable to refresh Firebase token for WebSocket reconnect:', error)
+          })
       }
     }, delay)
   }

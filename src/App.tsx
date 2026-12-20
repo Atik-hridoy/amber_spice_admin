@@ -9,6 +9,12 @@ import { ProductsView } from './components/products/products-view'
 import { RolesManagementView } from './components/roles/roles-management-view'
 import { AdminLoginView } from './components/auth/admin-login-view'
 import {
+  firebaseAdminLogout,
+  firebaseAuth,
+  getFirebaseAdminIdToken,
+  onAuthStateChanged,
+} from './services/firebase-auth'
+import {
   AnalyticsLiveView,
   ContentManagementView,
   CustomersDirectoryView,
@@ -19,7 +25,7 @@ import { PromotionsLiveView } from './components/promotions/promotions-live-view
 import { AccountView } from './components/operations/account-view'
 import type { AdminUser, AdminView, InventoryItem, Order, OrderStatus, SystemAlert } from './types/admin'
 import { getAllowedViews, getDefaultViewForRole, isViewAllowed } from './utils/roles'
-import { clearAdminSession, getStoredAdminUser } from './services/admin-session'
+import { clearAdminSession, storeAdminSession } from './services/admin-session'
 import { adminRequest } from './services/api-client'
 import { listRecords } from './services/resource-service'
 import { mapOrderFromApi, orderService } from './services/order-service'
@@ -40,7 +46,8 @@ interface StockAlert {
 }
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<AdminUser | null>(getStoredAdminUser)
+  const [currentUser, setCurrentUser] = useState<AdminUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
   const [requestedView, setActiveView] = useState<AdminView>(() => getDefaultViewForRole(currentUser?.role))
   const [orders, setOrders] = useState<Order[]>([])
   const [inventory, setInventory] = useState<InventoryItem[]>([])
@@ -61,25 +68,49 @@ export default function App() {
       ? getAllowedViews(currentUser)[0] || 'account'
       : requestedView
 
-  // Verify auth token on initial mount
+  // Restore Firebase identity and sync the authoritative Django role/permissions.
   useEffect(() => {
-    const stored = getStoredAdminUser()
-    if (!stored) return
-    const controller = new AbortController()
-    adminRequest<AdminUser>('auth/me/', { requireAuth: true, signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setCurrentUser({ ...stored, ...data })
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return
-        if (err.status === 401) {
+    let active = true
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+      if (!firebaseUser) {
+        clearAdminSession()
+        if (active) {
+          setCurrentUser(null)
+          setAuthLoading(false)
+        }
+        return
+      }
+
+      try {
+        const token = await getFirebaseAdminIdToken()
+        if (!token) throw new Error('Firebase did not provide an ID token.')
+        const user = await adminRequest<AdminUser>('auth/firebase/sync/', {
+          method: 'POST',
+          requireAuth: true,
+        })
+        if (!active) return
+        if (user.role === 'customer') {
+          await firebaseAdminLogout()
+          setError('Use a restaurant staff account for this portal.')
+          setCurrentUser(null)
+          return
+        }
+        storeAdminSession(token, '', user, true)
+        setCurrentUser(user)
+      } catch {
+        if (active) {
           clearAdminSession()
           setCurrentUser(null)
-        } else {
-          setError('Unable to verify the account connection. Retry by reloading the portal.')
+          setError('Unable to verify the Firebase account connection. Retry by signing in again.')
         }
-      })
-    return () => controller.abort()
+      } finally {
+        if (active) setAuthLoading(false)
+      }
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [])
 
   // Load orders for active views
@@ -186,7 +217,12 @@ export default function App() {
 
     const channel =
       currentUser.role === 'chef' || currentUser.role === 'kitchen_staff' ? 'kitchen' : 'operations'
-    websocketService.connect(channel)
+    let active = true
+    void getFirebaseAdminIdToken()
+      .then((token) => {
+        if (active && token) websocketService.connect(channel, token)
+      })
+      .catch(() => setWsConnected(false))
 
     const unsubStatus = websocketService.on('connection.status', (status) => {
       setWsConnected(status.connected)
@@ -449,6 +485,7 @@ export default function App() {
     })
 
     return () => {
+      active = false
       unsubStatus()
       unsubOrderCreated()
       unsubOrderStatus()
@@ -592,6 +629,7 @@ export default function App() {
   }
 
   const logout = () => {
+    void firebaseAdminLogout().catch(() => undefined)
     clearAdminSession()
     setCurrentUser(null)
     setOrders([])
@@ -600,6 +638,10 @@ export default function App() {
     setNotifications([])
     setToasts([])
     websocketService.disconnect()
+  }
+
+  if (authLoading) {
+    return <div role="status" className="flex min-h-screen items-center justify-center text-stone-600">Checking Firebase session…</div>
   }
 
   if (!currentUser) {

@@ -376,7 +376,7 @@ export function PromotionsView({
                   <label className="font-medium text-stone-700 block mb-1">Discount Type</label>
                   <select
                     value={discountType}
-                    onChange={(e) => setDiscountType(e.target.value as any)}
+                    onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed')}
                     className="w-full rounded-xl border border-stone-200 bg-white p-2.5 text-stone-900 focus:border-[#B84A22] focus:outline-none"
                   >
                     <option value="percentage">Percentage Off (%)</option>

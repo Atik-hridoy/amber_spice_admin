@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { categoryService } from './category-service'
 import { AdminApiError } from './api-error'
 import { getStoredAdminUser, storeAdminSession } from './admin-session'
+import * as firebaseAuth from './firebase-auth'
 import { categoryFixture, categoryPage, jsonResponse, manager } from '../test/menu-fixtures'
 
 describe('category service and admin authentication', () => {
@@ -57,18 +58,21 @@ describe('category service and admin authentication', () => {
     })
   })
 
-  it('refreshes an expired access token once and retries with rotated credentials', async () => {
-    storeAdminSession('old-access', 'old-refresh', manager, false)
+  it('refreshes an expired Firebase ID token once and retries the request', async () => {
+    storeAdminSession('expired-id-token', '', manager, true)
+    vi.spyOn(firebaseAuth, 'getFirebaseAdminIdToken')
+      .mockResolvedValueOnce('expired-id-token')
+      .mockResolvedValueOnce('fresh-id-token')
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ detail: 'Expired' }, 401))
-      .mockResolvedValueOnce(jsonResponse({ access: 'new-access', refresh: 'new-refresh' }))
       .mockResolvedValueOnce(jsonResponse(categoryFixture(), 201))
     vi.stubGlobal('fetch', fetchMock)
     await categoryService.create({ name: 'Biryani' })
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1][0]).toContain('/auth/token/refresh/')
-    expect(fetchMock.mock.calls[2][1].headers.get('Authorization')).toBe('Bearer new-access')
-    expect(sessionStorage.getItem('amber_admin_refresh')).toBe('new-refresh')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer expired-id-token')
+    expect(fetchMock.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer fresh-id-token')
+    expect(fetchMock.mock.calls[1][0]).not.toContain('/auth/token/refresh/')
+    expect(localStorage.getItem('amber_admin_token')).toBe('fresh-id-token')
   })
 
   it('refuses to save with an offline preview token', async () => {

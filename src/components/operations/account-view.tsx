@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AdminUser } from '../../types/admin'
 import { adminRequest } from '../../services/api-client'
+import { changeFirebaseAdminPassword } from '../../services/firebase-auth'
 
 export function AccountView({ user, onSaved }: { user: AdminUser; onSaved: (user: AdminUser) => void }) {
   const [email, setEmail] = useState(user.email)
@@ -16,7 +17,7 @@ export function AccountView({ user, onSaved }: { user: AdminUser; onSaved: (user
     e.preventDefault(); setBusy(true); setError(''); setMessage('')
     try {
       if (changePassword) {
-        await adminRequest('auth/change-password/', { method: 'POST', requireAuth: true, body: JSON.stringify({ old_password: currentPassword, new_password: password }) })
+        await changeFirebaseAdminPassword(currentPassword, password)
         setCurrentPassword(''); setPassword(''); setMessage('Password changed.')
       } else {
         const saved = await adminRequest<AdminUser>('auth/me/', { method: 'PATCH', requireAuth: true, body: JSON.stringify({ email, phone, first_name: firstName, last_name: lastName }) })

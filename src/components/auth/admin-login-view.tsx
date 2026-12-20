@@ -10,11 +10,53 @@ import {
   Sparkles,
 } from 'lucide-react'
 import type { AdminUser } from '../../types/admin'
-import { ADMIN_API_BASE_URL, API_ENDPOINTS } from '../../services/endpoints'
-import { storeAdminSession } from '../../services/admin-session'
+import { BACKEND_SERVER_URL } from '../../services/endpoints'
+import { clearAdminSession, storeAdminSession } from '../../services/admin-session'
+import { adminRequest } from '../../services/api-client'
+import { AdminApiError } from '../../services/api-error'
+import { firebaseAdminLogin, firebaseAdminLogout, getFirebaseAdminIdToken } from '../../services/firebase-auth'
+
+function loginErrorMessage(error: unknown): string {
+  if (error instanceof AdminApiError) {
+    if (error.status === 0) return 'Cannot connect to the restaurant backend. Check the connection and retry sign in.'
+    return error.fieldErrors.detail?.[0] || error.fieldErrors.non_field_errors?.[0] || error.message
+  }
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-email':
+      return 'Invalid email or password. Please verify your credentials.'
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Contact an administrator.'
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Please try again later.'
+    case 'auth/network-request-failed':
+      return 'Cannot connect to Firebase. Check your internet connection and try again.'
+    default:
+      return 'Could not sign in. Please try again or contact an administrator.'
+  }
+}
 
 interface AdminLoginViewProps {
   onLoginSuccess: (user: AdminUser) => void
+}
+
+/** Raw shape returned by `/auth/firebase/sync/` before mapping to `AdminUser`. */
+interface FirebaseSyncResponse {
+  id: number
+  uuid: string
+  username: string
+  email: string
+  fullName?: string | null
+  role: string
+  roleDisplay?: string | null
+  avatar?: string | null
+  phone?: string | null
+  isStaff?: boolean
+  isSuperAdmin?: boolean
+  permissions?: string[]
 }
 
 export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
@@ -31,7 +73,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
     let isMounted = true
     async function checkApi() {
       try {
-        const res = await fetch(`${ADMIN_API_BASE_URL}/${API_ENDPOINTS.AUTH.SUPERADMIN_SETUP}`, {
+        const res = await fetch(`${BACKEND_SERVER_URL}/api/schema/?format=json`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         })
@@ -62,62 +104,62 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
     const trimmedPassword = password
 
     if (!trimmedIdentifier || !trimmedPassword) {
-      setErrorMessage('Please provide both username/email and your password.')
+      setErrorMessage('Please provide both your email and password.')
       return
     }
 
     setIsLoading(true)
 
+    let signedIn = false
+    let loginComplete = false
     try {
-      // 1. Try real backend authentication
-      const response = await fetch(`${ADMIN_API_BASE_URL}/${API_ENDPOINTS.AUTH.LOGIN}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: trimmedIdentifier,
-          password: trimmedPassword,
-        }),
+      await firebaseAdminLogin(trimmedIdentifier, trimmedPassword)
+      signedIn = true
+      const idToken = await getFirebaseAdminIdToken(true)
+      if (!idToken) throw new Error('Firebase sign-in succeeded but no session token was returned.')
+
+      const data = await adminRequest<FirebaseSyncResponse>('auth/firebase/sync/', {
+          method: 'POST',
+          useSession: false,
+          headers: { Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({}),
       })
 
-      if (response.ok) {
-        const data = await response.json()
-        if (data.user.role === 'customer') {
-          setErrorMessage('Use a restaurant staff account for this portal.')
-          return
-        }
-        const userObj: AdminUser = {
-          id: data.user.id,
-          uuid: data.user.uuid,
-          username: data.user.username,
-          email: data.user.email,
-          fullName: data.user.fullName || data.user.username,
-          role: data.user.role,
-          roleDisplay: data.user.roleDisplay || (data.user.role === 'super_admin' ? 'Super Admin' : 'Admin'),
-          avatar: data.user.avatar,
-          phone: data.user.phone,
-          isStaff: data.user.isStaff ?? true,
-          isSuperAdmin: data.user.role === 'super_admin' || data.user.isSuperAdmin,
-          permissions: data.user.permissions || [],
-        }
-
-        storeAdminSession(data.access, data.refresh, userObj, rememberMe)
-
-        onLoginSuccess(userObj)
+      if (data.role === 'customer') {
+        setErrorMessage('Use a restaurant staff account for this portal.')
         return
       }
+      const userObj: AdminUser = {
+        id: data.id,
+        uuid: data.uuid,
+        username: data.username,
+        email: data.email,
+        fullName: data.fullName || data.username,
+        role: data.role,
+        roleDisplay: data.roleDisplay || (data.role === 'super_admin' ? 'Super Admin' : 'Admin'),
+        avatar: data.avatar,
+        phone: data.phone,
+        isStaff: data.isStaff ?? true,
+        isSuperAdmin: data.role === 'super_admin' || data.isSuperAdmin,
+        permissions: data.permissions || [],
+      }
 
-      // If backend returned error response (e.g. 400/401)
-      const errorData = await response.json().catch(() => null)
-      const msg =
-        errorData?.detail ||
-        errorData?.non_field_errors?.[0] ||
-        'Invalid email or password. Please verify your credentials.'
-      setErrorMessage(msg)
-    } catch {
-      setErrorMessage('Cannot connect to the restaurant backend. Check the connection and retry sign in.')
+      storeAdminSession(idToken, '', userObj, rememberMe)
+
+      onLoginSuccess(userObj)
+      loginComplete = true
+      return
+    } catch (error) {
+      setErrorMessage(loginErrorMessage(error))
     } finally {
+      if (signedIn && !loginComplete) {
+        clearAdminSession()
+        try {
+          await firebaseAdminLogout()
+        } catch {
+          // Preserve the original sign-in error if Firebase sign-out also fails.
+        }
+      }
       setIsLoading(false)
     }
   }
@@ -192,7 +234,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
           {/* Email / Username Field */}
           <div>
             <label className="block text-xs font-semibold text-stone-300 mb-1.5">
-              Username or Email
+              Email
             </label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-500" />
