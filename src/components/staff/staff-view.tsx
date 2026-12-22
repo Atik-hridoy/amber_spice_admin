@@ -192,17 +192,21 @@ export function StaffView({
   return (
     <div className="space-y-6">
       {/* Top Banner & Action */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-stone-200/80 bg-white p-5 shadow-2xs">
+      <div className="relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-stone-200/80 bg-gradient-to-br from-white via-white to-orange-50/60 p-6 shadow-sm">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-[#FBA138]/10 blur-2xl" />
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="font-sans text-base font-bold text-stone-900">
+          <div className="relative flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1A130E] text-white shadow-sm">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <h3 className="font-sans text-xl font-extrabold tracking-tight text-stone-900">
               Staff &amp; Management Roster
             </h3>
             <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-[#B84A22] border border-[#B84A22]/20">
               {staff.length} Team Members
             </span>
           </div>
-          <p className="text-xs text-stone-500 mt-0.5">
+          <p className="relative mt-2 text-sm text-stone-500">
             Create and manage Managers, Admins, Kitchen Chefs, and Front of House staff.
           </p>
         </div>
@@ -210,7 +214,7 @@ export function StaffView({
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B84A22] to-[#FBA138] hover:from-[#a03f1b] hover:to-[#e5922e] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:brightness-105 transition cursor-pointer"
+          className="relative flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B84A22] to-[#FBA138] hover:from-[#a03f1b] hover:to-[#e5922e] px-5 py-3 text-sm font-bold text-white shadow-md hover:brightness-105 transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Add Staff / Manager</span>
@@ -425,7 +429,7 @@ export function StaffView({
       {/* ========================================================================= */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-xl rounded-2xl bg-white border border-stone-200 p-6 sm:p-7 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-[28px] bg-white border border-stone-200/80 p-6 sm:p-8 shadow-[0_24px_80px_rgba(26,19,14,0.18)] relative max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-stone-100 pb-4 mb-5">
               <div>
@@ -513,37 +517,6 @@ export function StaffView({
                       </button>
                     )
                   })}
-                </div>
-              </div>
-
-              {/* Shift & Assigned Section */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Work Shift
-                  </label>
-                  <select
-                    value={formData.shift}
-                    onChange={(e) => setFormData({ ...formData, shift: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-stone-300 bg-white px-3 text-xs text-stone-900 focus:border-[#B84A22] focus:outline-none cursor-pointer"
-                  >
-                    <option value="Morning (10:00 - 16:00)">Morning (10:00 - 16:00)</option>
-                    <option value="Evening (16:00 - 23:00)">Evening (16:00 - 23:00)</option>
-                    <option value="Full Day">Full Day (All Shifts)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Assigned Section / Station
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.assignedSection}
-                    onChange={(e) => setFormData({ ...formData, assignedSection: e.target.value })}
-                    placeholder="e.g. Operations & Floor Management"
-                    className="w-full h-10 rounded-xl border border-stone-300 bg-white px-3 text-xs text-stone-900 focus:border-[#B84A22] focus:outline-none"
-                  />
                 </div>
               </div>
 
