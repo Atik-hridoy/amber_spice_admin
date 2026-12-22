@@ -164,10 +164,24 @@ export function TablesBookingsView() {
 }
 
 export function StaffAccountsView() {
-  return <div className="space-y-10">
+  return <div className="space-y-8">
+    <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1A130E] via-[#2A1811] to-[#B84A22] px-7 py-8 text-white shadow-[0_24px_60px_-30px_rgba(26,19,14,0.75)] sm:px-9">
+      <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#FBA138]/20 blur-3xl" />
+      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.22em] text-[#FBA138]">People & permissions</p>
+          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Staff & roles</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70">Manage team accounts and access levels from one secure workspace.</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.8)]" />
+          <div><p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Access control</p><p className="text-sm font-bold">RBAC protected</p></div>
+        </div>
+      </div>
+    </div>
     <ResourcePanel title="Staff accounts" endpoint="auth/staff/" canCreate
       fields={fields([['first_name', 'First name'], ['last_name', 'Last name'], ['email', 'Email', 'email', true], ['phone', 'Phone'], ['is_active', 'Account active', 'checkbox']])}
-      createFields={fields([['name', 'Full name', 'text', true], ['email', 'Email', 'email', true], ['phone', 'Phone'], ['password', 'Initial password', 'password', true], ['role', 'System role', 'select', true, ['manager', 'admin', 'staff', 'chef', 'kitchen_staff', 'delivery_staff', 'cashier_front']], ['shift', 'Shift', 'select', true, ['Morning (10:00 - 16:00)', 'Evening (16:00 - 23:00)', 'Full Day']], ['assigned_section', 'Assigned section']])}
+      createFields={fields([['name', 'Full name', 'text', true], ['email', 'Email', 'email', true], ['phone', 'Phone'], ['password', 'Initial password', 'password', true], ['role', 'System role', 'select', true, ['manager', 'admin', 'staff', 'chef', 'kitchen_staff', 'delivery_staff', 'cashier_front']]])}
       columns={columns([['fullName', 'Name'], ['email', 'Email'], ['roleDisplay', 'System role'], ['phone', 'Phone'], ['is_active', 'Active']])} />
     <ResourcePanel title="Staff roster" endpoint="staff/" canCreate fields={[
       ...fields([['name', 'Name', 'text', true], ['role', 'Position', 'select', true, ['Head Chef', 'Sous Chef', 'Station Cook', 'Floor Manager', 'Host', 'Server']], ['shift', 'Shift', 'select', true, ['Morning (10:00 - 16:00)', 'Evening (16:00 - 23:00)', 'Full Day']], ['status', 'Status', 'select', true, ['active', 'break', 'off-duty']], ['assignedSection', 'Section', 'text', true], ['phone', 'Phone']]),
@@ -177,7 +191,7 @@ export function StaffAccountsView() {
 }
 
 import { ContactInquiriesTab } from '../customers/contact-inquiries-tab'
-import { Mail, Users } from 'lucide-react'
+import { FileImage, Mail, MessageSquare, PackageSearch, Settings2, Users } from 'lucide-react'
 
 export function CustomersDirectoryView({
   selectedInquiryId,
@@ -256,7 +270,47 @@ export function PromotionsLiveView() {
 
 export function ContentManagementView() {
   const [tab, setTab] = useState('Hero Banners')
-  return <div className="space-y-5"><div className="flex flex-wrap gap-2">{['Hero Banners', 'Restaurant', 'FAQ', 'Gallery', 'Reviews', 'Messages', 'Subscribers', 'Stock alerts', 'Wastage'].map(name => <button className={`rounded-xl border px-3 py-2 text-sm ${tab === name ? 'bg-stone-900 text-white' : 'bg-white'}`} key={name} onClick={() => setTab(name)}>{name}</button>)}</div>
+  const tabs = [
+    { name: 'Hero Banners', icon: FileImage },
+    { name: 'Restaurant', icon: Settings2 },
+    { name: 'FAQ', icon: MessageSquare },
+    { name: 'Gallery', icon: FileImage },
+    { name: 'Reviews', icon: Users },
+    { name: 'Messages', icon: Mail },
+    { name: 'Subscribers', icon: Users },
+    { name: 'Stock alerts', icon: PackageSearch },
+    { name: 'Wastage', icon: PackageSearch },
+  ]
+  const activeTab = tabs.find((item) => item.name === tab)
+  return <div className="space-y-5">
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#B84A22]">Content workspace</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900">Content & Messages</h1>
+        <p className="mt-1 text-sm text-stone-500">Keep the customer experience fresh, clear and conversion-ready.</p>
+      </div>
+      <div className="hidden rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3 text-right sm:block">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-orange-700">Editing</p>
+        <p className="mt-1 text-sm font-bold text-stone-900">{activeTab?.name}</p>
+      </div>
+    </div>
+    <div className="rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
+      <div className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(({ name, icon: Icon }) => <button
+          type="button"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${tab === name ? 'bg-stone-900 text-white shadow-sm' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'}`}
+          key={name}
+          onClick={() => setTab(name)}
+        ><Icon className="h-3.5 w-3.5" />{name}</button>)}
+      </div>
+    </div>
+    <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className="border-b border-stone-100 bg-gradient-to-r from-stone-50 to-white px-5 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="text-sm font-extrabold text-stone-900">{activeTab?.name}</p><p className="mt-0.5 text-xs text-stone-500">Manage the live content shown across Amber Spice.</p></div>
+          {tab === 'Hero Banners' && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Live on customer site</span>}
+        </div>
+      </div>
     {tab === 'Hero Banners' && <ResourcePanel title="Hero Banners" endpoint="content/banners/" canCreate canDelete fields={fields([
       ['displayOrder', 'Sort Order (e.g. 1, 2, 3)', 'number', true],
       ['tag', 'Badge / Highlight Tag (e.g. WEEKEND SPECIAL)', 'text', true],
@@ -278,6 +332,7 @@ export function ContentManagementView() {
     {tab === 'Subscribers' && <ResourcePanel title="Newsletter subscribers" endpoint="newsletter/" columns={columns([['email', 'Email'], ['consent', 'Consent'], ['created_at', 'Subscribed at']])} />}
     {tab === 'Stock alerts' && <ResourcePanel title="Stock alerts" endpoint="inventory/alerts/" fields={fields([['resolved', 'Resolved', 'checkbox']])} columns={columns([['item_name', 'Ingredient'], ['stock_remaining_percent', 'Reported remaining %'], ['note', 'Note'], ['reporter_name', 'Reporter'], ['resolved', 'Resolved']])} />}
     {tab === 'Wastage' && <ResourcePanel title="Wastage" endpoint="inventory/wastage/" canCreate createFields={[{ key: 'item', label: 'Ingredient', required: true, source: { endpoint: 'inventory/items/', label: 'name' } }, ...fields([['quantity', 'Quantity in stock units', 'number', true], ['reason', 'Reason', 'text', true]])]} columns={columns([['item_name', 'Ingredient'], ['quantity', 'Quantity'], ['reason', 'Reason'], ['created_at', 'Recorded at']])} />}
+    </div>
   </div>
 }
 
