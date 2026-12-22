@@ -83,6 +83,11 @@ export interface DeliverySummary {
   arrivedAt: string | null
   deliveredAt: string | null
   cashCollectedAt: string | null
+  customerArrivalAcknowledgedAt?: string | null
+  customerConfirmedReceipt?: boolean
+  customerConfirmedAt?: string | null
+  customerPaymentMarkedAt?: string | null
+  customerPaymentMedium?: string | null
   returnRequestedAt?: string | null
   returnedAt?: string | null
 }

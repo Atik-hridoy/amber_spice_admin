@@ -54,6 +54,20 @@ export function DeliveryActivityPanel({ orderId, progress, canResolve, onReload 
           {['picked_up', 'arrived'].includes(current.data.stage) && <button type="button" disabled={isSaving || !note.trim()} onClick={() => void resolve(true)} className="ml-2 rounded-lg border border-orange-300 px-3 py-2 disabled:opacity-50">Approve return to restaurant</button>}
         </form>}
       </div>}
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div className={`rounded-lg border p-3 ${current.data.customerArrivalAcknowledgedAt ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <strong>Customer arrival</strong>
+          <p className="mt-1">{current.data.customerArrivalAcknowledgedAt ? `Acknowledged ${new Date(current.data.customerArrivalAcknowledgedAt).toLocaleString()}` : 'Waiting for customer acknowledgement'}</p>
+        </div>
+        <div className={`rounded-lg border p-3 ${current.data.customerConfirmedReceipt ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <strong>Food handover</strong>
+          <p className="mt-1">{current.data.customerConfirmedReceipt ? `Receipt confirmed ${current.data.customerConfirmedAt ? new Date(current.data.customerConfirmedAt).toLocaleString() : ''}` : 'Waiting for customer receipt confirmation'}</p>
+        </div>
+        <div className={`rounded-lg border p-3 ${current.data.customerPaymentMarkedAt ? 'border-blue-200 bg-blue-50 text-blue-900' : 'border-stone-200 bg-white text-stone-700'}`}>
+          <strong>Payment approval</strong>
+          <p className="mt-1">{current.data.customerPaymentMarkedAt ? `Customer marked ${current.data.customerPaymentMedium ?? 'payment'}; rider approval pending` : 'No customer payment confirmation yet'}</p>
+        </div>
+      </div>
       {current.data.events.length === 0 ? <p>No recorded rider events yet.</p> : <ol className="space-y-2">{current.data.events.map((event) => <li key={event.id} className="border-l-2 border-stone-200 pl-3">
         <strong className="capitalize">{event.action.replaceAll('_', ' ')}</strong><span className="ml-2 text-stone-500">{event.actorName} · {new Date(event.createdAt).toLocaleString()}</span>{event.note && <p className="mt-1">{event.note}</p>}{event.amount !== null && <p>€{event.amount} cash recorded</p>}
       </li>)}</ol>}
